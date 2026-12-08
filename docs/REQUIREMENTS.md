@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-All application requirements below are planned, not implemented. Milestone 0 delivers documentation only. Acceptance criteria in the roadmap describe future evidence required for completion.
+The functional requirements below remain planned. Milestone 1 implements and verifies only backend foundation tooling, process health, configuration, and basic HTTP conventions; it does not deliver the business features below. Acceptance criteria and verification evidence are recorded in the roadmap.
 
 Muay Thai IQ serves beginner and intermediate adult recreational practitioners. Its purpose is an AI-powered training journal and personalized planner. Initial AI output is one individual training session; weekly planning is deferred.
 

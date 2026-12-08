@@ -2,7 +2,7 @@
 
 ## Status and completion rules
 
-Milestone 0 delivers this documentation baseline. Milestones 1–11 are planned and have not been implemented or tested. Each milestone requires an implementation summary, actual check results, and updated documentation before it is marked complete. Acceptance criteria are future gates, not claims of current behavior.
+Milestone 0 delivers the documentation baseline. Milestone 1 is complete with the local evidence below; milestones 2–11 remain planned. Each milestone requires an implementation summary, actual check results, and updated documentation before it is marked complete. Future acceptance criteria are gates, not claims of current behavior.
 
 Follow the sequence below. Limit each change to the requested milestone; document dependencies rather than implementing later features prematurely. Resolve blocking pending decisions in REQUIREMENTS.md at the relevant milestone.
 
@@ -24,10 +24,35 @@ Scope: minimal FastAPI application, settings, request/response conventions, and 
 Acceptance criteria:
 
 - Documented commands start the API from a fresh environment.
-- A health endpoint responds successfully without a database or AI provider.
+- `GET /api/health` returns HTTP 200 and exactly `{"status":"ok"}` without a database or AI provider.
 - Pytest verifies the health response, a representative validation error, and configuration failure for required invalid settings.
 - Formatting/linting and relevant type checks run successfully; record exact tool choices and versions.
 - No credentials are required for health checks or ordinary tests.
+
+### Milestone 1 completion evidence — 2026-12-08
+
+Completed on Windows using CPython 3.14.4 at `C:\Python314\python.exe` and uv 0.13.13. A new backend-local `.venv` was created and synchronized from `uv.lock`. No new interpreter was downloaded. Runtime dependencies: FastAPI 0.165.2, Pydantic 2.14.4, Pydantic Settings 2.16.4, Uvicorn 0.56.0. Development dependencies: HTTPX 0.29.0, Pytest 9.2.0, Ruff 0.17.6, mypy 2.4.1. Transitive versions and package hashes are in the lockfile.
+
+Commands executed from `backend`:
+
+```powershell
+& C:\Python314\python.exe -m uv lock --python C:\Python314\python.exe --no-python-downloads
+& C:\Python314\python.exe -m uv sync --locked --python C:\Python314\python.exe --no-python-downloads
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m mypy
+```
+
+Results: locked sync succeeded; all 8 tests passed; final formatting, lint, and strict type checks passed (11 Python source files). Tests cover health status/body/content type, OpenAPI/docs, the absence of an unprefixed health alias, valid settings overrides, safe defaults, two invalid-setting cases that prevent app creation, and standard 422 validation through a test-only route. No credentials, database, or provider are needed.
+
+An actual subprocess ran `.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000`. A Python standard-library HTTP smoke check asserted health status/content type/exact JSON, the health path in `/openapi.json`, and Swagger HTML at `/docs`; all returned 200. Cleanup terminated the subprocess and confirmed it stopped. This checks network HTTP separately from TestClient.
+
+Initial issues: uv was absent and was installed with the approved interpreter using `python -m pip install --user uv` (resolved 0.13.13). The first lock attempt failed because sandbox access to uv's user cache was denied; the approved retry succeeded. Ruff initially found one formatting discrepancy; `python -m ruff format .` corrected it before the final check. Pytest reports one Starlette deprecation warning recommending HTTPX2 for TestClient; the selected HTTPX client still passes. A malformed documentation patch was rejected without changing files and then corrected.
+
+API path decision: `/api/health` replaces the earlier conversation's `/health` proposal and follows the architecture's `/api` convention. Existing committed documents had no conflicting concrete health path. Configuration failure means rejecting invalid supplied values; safe defaults do not require arbitrary mandatory environment variables.
+
+Limitations: no separate fresh-checkout recreation, non-Windows verification, reload-mode verification, offline install, or manual browser rendering check. A newly created environment was exercised in this checkout. Later milestones remain unimplemented. The full release reproducibility target remains milestone 11 work.
 
 ## 2. Database foundation
 

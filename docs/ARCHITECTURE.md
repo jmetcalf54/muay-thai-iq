@@ -2,7 +2,13 @@
 
 ## Status
 
-This document records approved direction and proposed implementation details. No runtime architecture exists yet. Major changes require user approval; pending details must be resolved at the relevant milestone.
+This document records approved direction and proposed implementation details. Milestone 1 implements only the FastAPI foundation; persistence and business features remain planned. Major changes require user approval; pending details must be resolved at the relevant milestone.
+
+## Implemented backend foundation
+
+`backend/app/main.py` exposes `create_app()`, which validates Pydantic Settings before constructing FastAPI. Shared configuration lives in `app/core/config.py`; the process-health router and response schema live in `app/health/`. Mounting the router at `/api` gives `GET /api/health` with exactly `{"status":"ok"}`. `/health` is not exposed. Database readiness remains milestone 2 work.
+
+The backend uses CPython 3.14.4, uv, a backend-local `.venv`, `pyproject.toml`, and a tracked `uv.lock`. Runtime dependencies and the development dependency group are separate; interpreter downloads are disabled. Pytest exercises settings and in-process HTTP, Ruff handles formatting/linting, and strict mypy checks application and test code. README contains setup commands; the roadmap records verification evidence.
 
 ## Approved decisions
 
@@ -33,7 +39,7 @@ Start with direct SQLAlchemy queries in feature services where clear. Add reposi
 
 ## Proposed repository layout
 
-Paths below are future structure, not currently created files.
+Paths below describe the broader future structure. Currently only `app/main.py`, `app/core/`, `app/health/`, tests, and backend dependency configuration exist. Database, business-module, frontend, evaluation, and deployment paths are deferred.
 
 ```text
 backend/
@@ -63,7 +69,7 @@ docs/
 compose.yaml               # Introduced with local service tooling
 ```
 
-A feature can begin with `router.py`, `schemas.py`, `models.py`, and `service.py`, creating only files that have a purpose. Frontend routing, server-state library, Python package tooling, and exact dependency versions remain implementation decisions to document when selected.
+A feature can begin with `router.py`, `schemas.py`, `models.py`, and `service.py`, creating only files that have a purpose. Frontend routing and server-state library remain pending. Python package tooling is uv; resolved backend versions are recorded in `backend/uv.lock`.
 
 ## Data and transactions
 
