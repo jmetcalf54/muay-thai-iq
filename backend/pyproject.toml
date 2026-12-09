@@ -4,9 +4,12 @@ version = "0.1.0"
 description = "Muay Thai IQ backend"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "alembic>=1.20.1,<2",
     "fastapi",
+    "psycopg[binary]>=3.3.10,<4",
     "pydantic>=2,<3",
     "pydantic-settings",
+    "sqlalchemy>=2.0.59,<2.1",
     "uvicorn",
 ]
 
@@ -20,7 +23,8 @@ python-downloads = "never"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-ra"
+addopts = "-ra -m 'not postgres'"
+markers = ["postgres: requires the isolated Compose integration-test database"]
 
 [tool.ruff]
 target-version = "py314"
@@ -32,4 +36,4 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["app", "tests"]
+files = ["app", "tests", "migrations"]

@@ -2,13 +2,27 @@
 
 ## Status
 
-This document records approved direction and proposed implementation details. Milestone 1 implements only the FastAPI foundation; persistence and business features remain planned. Major changes require user approval; pending details must be resolved at the relevant milestone.
+This document records approved direction and proposed implementation details. Milestones 1 and 2 implement the FastAPI and database foundations; business features remain planned. Major changes require user approval; pending details must be resolved at the relevant milestone.
 
 ## Implemented backend foundation
 
-`backend/app/main.py` exposes `create_app()`, which validates Pydantic Settings before constructing FastAPI. Shared configuration lives in `app/core/config.py`; the process-health router and response schema live in `app/health/`. Mounting the router at `/api` gives `GET /api/health` with exactly `{"status":"ok"}`. `/health` is not exposed. Database readiness remains milestone 2 work.
+`backend/app/main.py` exposes `create_app()`, which validates Pydantic Settings before constructing FastAPI. Shared configuration lives in `app/core/config.py`; the process-health router and response schema live in `app/health/`. Mounting the router at `/api` gives `GET /api/health` with exactly `{"status":"ok"}`. `/health` is not exposed. `GET /api/ready` separately reports PostgreSQL connectivity.
 
 The backend uses CPython 3.14.4, uv, a backend-local `.venv`, `pyproject.toml`, and a tracked `uv.lock`. Runtime dependencies and the development dependency group are separate; interpreter downloads are disabled. Pytest exercises settings and in-process HTTP, Ruff handles formatting/linting, and strict mypy checks application and test code. README contains setup commands; the roadmap records verification evidence.
+
+## Implemented database foundation
+
+Milestone 2 persistence details are implemented as follows:
+
+- Compose uses PostgreSQL 18.7 in separate development/test containers bound to localhost ports 5433/5434. Native PostgreSQL on 5432 is untouched. Development uses a named volume; tests use tmpfs and an opt-in Compose profile. Local bootstrap roles are not a production privilege policy.
+- Pydantic Settings accepts an optional masked `MUAY_THAI_IQ_DATABASE_URL`, validates the Psycopg dialect, and rejects query options. No URL means process health remains available while readiness is 503. `.env` is ignored and only read automatically by Compose; host Python configuration is explicit process environment.
+- Lifespan creates one lazy SQLAlchemy engine and session factory per app/process and disposes the engine at shutdown. The pool holds at most five connections, with no overflow, two-second checkout timeout, pre-ping, three-second connection timeout, and a two-second statement timeout. These do not guarantee a strict end-to-end deadline for every network failure.
+- `get_session` yields a fresh synchronous session and closes it on normal or exceptional exit. Feature operations must own an explicit `with session.begin():` boundary before their first query. Closing never commits; pending work is rolled back. SQLAlchemy autobegin also applies to reads; flush is not commit. Default commit expiration is retained, so response data should be assembled deliberately within the session lifecycle.
+- Synchronous readiness uses the same session lifecycle inside a FastAPI dependency, issuing `SELECT 1`. It catches configuration absence and SQLAlchemy acquisition/query errors, returning a typed 503 and logging only an exception category. Connectivity readiness does not prove migration currency or training-data correctness.
+- Alembic reads environment configuration and shares empty production metadata with named constraints. Its reviewed `0001` baseline contains no domain DDL. Migrations run explicitly, never during application startup. Test-only models never enter production metadata.
+- Ordinary tests exclude the `postgres` marker. Explicit PostgreSQL tests require the exact guarded Compose test target and verify database/role identity before mutation. Unique test schemas isolate real-commit and rollback tests; migration tests own only the test revision table and reject unexpected public tables. Tests are serial; parallel workers would need additional database coordination.
+
+Baseline upgrade/downgrade evidence proves migration infrastructure, not reversal of future domain DDL. Later milestones must import their model metadata for autogeneration, review candidate migrations, and test substantive schema changes on PostgreSQL.
 
 ## Approved decisions
 
@@ -39,7 +53,7 @@ Start with direct SQLAlchemy queries in feature services where clear. Add reposi
 
 ## Proposed repository layout
 
-Paths below describe the broader future structure. Currently only `app/main.py`, `app/core/`, `app/health/`, tests, and backend dependency configuration exist. Database, business-module, frontend, evaluation, and deployment paths are deferred.
+Paths below describe the broader future structure. `app/main.py`, `app/core/`, `app/health/`, `app/db/`, migrations, tests, dependency configuration, and PostgreSQL Compose services exist. Business modules, frontend, evaluation, and deployment paths are deferred.
 
 ```text
 backend/

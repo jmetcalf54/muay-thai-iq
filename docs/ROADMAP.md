@@ -2,7 +2,7 @@
 
 ## Status and completion rules
 
-Milestone 0 delivers the documentation baseline. Milestone 1 is complete with the local evidence below; milestones 2–11 remain planned. Each milestone requires an implementation summary, actual check results, and updated documentation before it is marked complete. Future acceptance criteria are gates, not claims of current behavior.
+Milestone 0 delivers the documentation baseline. Milestones 1 and 2 are complete with the local evidence below; milestones 3–11 remain planned. Each milestone requires an implementation summary, actual check results, and updated documentation before it is marked complete. Future acceptance criteria are gates, not claims of current behavior.
 
 Follow the sequence below. Limit each change to the requested milestone; document dependencies rather than implementing later features prematurely. Resolve blocking pending decisions in REQUIREMENTS.md at the relevant milestone.
 
@@ -65,6 +65,41 @@ Acceptance criteria:
 - Integration tests demonstrate persistence and rollback on failure without touching development data.
 - Database unavailability produces an observable failure; process health and database readiness have distinct meanings.
 - Generated migration operations are reviewed and database credentials remain external to source control.
+
+### Milestone 2 completion evidence - 2026-12-09
+
+Implemented the approved database foundation without business models: optional masked database settings, lazy per-app engine/session factory, request-scoped synchronous sessions, explicit operation-owned transactions, connection-only readiness, reviewed empty baseline `0001`, and separate Compose development/test PostgreSQL services on localhost 5433/5434. Native PostgreSQL remained running on 5432. No startup schema creation, authentication, frontend, or AI implementation was added.
+
+Environment: Windows AMD64 CPython 3.14.4 (GIL enabled), uv 0.13.13, Docker 29.9.2, Compose v5.6.1, image `postgres:18.7-bookworm`. Docker was reachable during implementation; both new containers became healthy. Generated different local random credentials into ignored `.env` without displaying them. Newly locked packages: SQLAlchemy 2.0.59, Psycopg/psycopg-binary 3.3.10, Alembic 1.20.1, greenlet 3.5.6, Mako 1.4.3, MarkupSafe 3.0.4, tzdata 2026.6. Existing backend versions remained unchanged.
+
+Executed from `backend`, with credentials supplied through process environment where required:
+
+```powershell
+& C:\Python314\python.exe -m uv sync --locked --python C:\Python314\python.exe --no-python-downloads
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m alembic current
+.\.venv\Scripts\python.exe -m alembic check
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest -m postgres
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m mypy
+```
+
+Results: locked sync succeeded; ordinary suite **27 passed, 10 deselected**; PostgreSQL suite **10 passed, 27 deselected**; formatting/lint passed; strict mypy passed across 23 Python files including migrations. Deselections are complementary marker selections, not skipped acceptance checks. Both test invocations retain the known Starlette/HTTPX TestClient warning. An initial long test SQL literal and Alembic path-separator deprecation were corrected before final verification.
+
+Acceptance evidence:
+
+- Development database initialized through explicit Alembic upgrade, leaving only `alembic_version` at revision `0001` in public schema.
+- PostgreSQL migration test starts without the version table, upgrades, inspects schema/revision, downgrades to base, re-upgrades, checks metadata drift, and reads committed revision state through an independent connection. Reviewed baseline upgrade/downgrade contain no operations.
+- Persistence test commits a flushed test-only ORM row and reads it in an independent session. Failure test flushes one insert, triggers a uniqueness violation, and proves the entire transaction rolled back. Request-dependency tests verify uncommitted writes disappear on both normal and exceptional exits and connections return to the pool.
+- Integration fixtures guard host, port, dialect, database, role, and query options before connecting, then verify actual database/role identity. Tests confirm the test cluster has neither the development database nor development role. A separate before/after snapshot confirmed development schemas, public tables, and revision were unchanged by the PostgreSQL suite. Unique probe schemas are removed after tests.
+- Readiness tests verify 200 with PostgreSQL; 503 when unset, unreachable, or credentials are rejected; pool-exhaustion failure and recovery; sanitized failure logging; process health remains 200 independently.
+- Credentials remain external to tracked files; `.env.example` contains empty placeholders and settings mask URL values and validation inputs.
+
+Additional verification: development CLI reports `0001 (head)` and no new upgrade operations. An actual Uvicorn subprocess returned HTTP 200 with the exact health and readiness JSON over localhost; it was then stopped. Final Compose inspection showed both project containers healthy, while native PostgreSQL still accepted connections on 5432. Git whitespace checks passed and a scan confirmed the generated local credentials were absent from tracked and reviewable untracked files. Both project database containers were left running; no native service was altered.
+
+All Milestone 2 gates have evidence. Limitations: the baseline proves migration plumbing, not reversibility of future business DDL; readiness checks connectivity rather than revision currency; database tests require exclusive serial use of the dedicated test container; roles/pool limits are local development choices. Separate fresh-checkout and non-Windows verification remain unperformed. No commit, push, deployment, or later-milestone work occurred.
 
 ## 3. Combination library
 
